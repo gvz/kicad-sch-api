@@ -262,7 +262,7 @@ class SExpressionParser:
                 component = self._parse_symbol(item)
                 if component:
                     schematic_data["components"].append(component)
-            elif element_type == "wire":
+            elif element_type in ("wire", "bus"):
                 wire = self._parse_wire(item)
                 if wire:
                     schematic_data["wires"].append(wire)
