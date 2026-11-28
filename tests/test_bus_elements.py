@@ -234,9 +234,6 @@ class TestBusLabel:
 class TestBusEntryRoundTrip:
     """Test round-trip preservation of bus entries."""
 
-    @pytest.mark.xfail(
-        reason="Parser does not yet handle bus_entries field. See Issue #117 for parser implementation."
-    )
     def test_bus_entry_round_trip(self):
         """Test that bus entries are preserved during write/read cycle."""
         parser = SExpressionParser()
@@ -281,7 +278,8 @@ class TestBusEntryRoundTrip:
             assert entry["position"]["y"] == 50.8
             assert entry["size"]["x"] == 2.54
             assert entry["size"]["y"] == 2.54
-            assert entry["rotation"] == 270
+            # KiCad's file format has no rotation; direction is the sign of size
+            assert "rotation" not in entry
 
         finally:
             temp_file.unlink()
@@ -290,9 +288,6 @@ class TestBusEntryRoundTrip:
 class TestCompleteBusCircuit:
     """Test complete bus circuit with wires, entries, and labels."""
 
-    @pytest.mark.xfail(
-        reason="Parser does not yet preserve wire_type='bus' or bus_entries. See Issue #117 for parser implementation."
-    )
     def test_complete_8bit_data_bus(self):
         """Test creating a complete 8-bit data bus with entries."""
         parser = SExpressionParser()
@@ -355,7 +350,7 @@ class TestCompleteBusCircuit:
             assert len(read_data["bus_entries"]) == 8
             for entry in read_data["bus_entries"]:
                 assert entry["size"]["x"] == 2.54
-                assert entry["rotation"] == 270
+                assert entry["size"]["y"] == 2.54
 
             assert len(read_data["labels"]) == 1
             assert read_data["labels"][0]["text"] == "DATA[0..7]"

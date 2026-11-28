@@ -69,6 +69,53 @@ class WireParser(BaseElementParser):
             logger.warning(f"Wire has insufficient points: {len(wire_data['points'])}")
             return None
 
+    def _parse_bus_entry(self, item: List[Any]) -> Optional[Dict[str, Any]]:
+        """Parse a bus_entry: (bus_entry (at x y) (size dx dy) (stroke ...) (uuid ...)).
+
+        KiCad has no rotation for bus entries; the direction is the sign of size.
+        """
+        entry = {
+            "uuid": None,
+            "position": {"x": 0.0, "y": 0.0},
+            "size": {"x": 2.54, "y": 2.54},
+            "stroke_width": 0.0,
+            "stroke_type": config.defaults.stroke_type,
+        }
+
+        for elem in item[1:]:
+            if not isinstance(elem, list) or not elem:
+                continue
+            elem_type = str(elem[0]) if isinstance(elem[0], sexpdata.Symbol) else None
+
+            if elem_type == "at" and len(elem) >= 3:
+                entry["position"] = {"x": float(elem[1]), "y": float(elem[2])}
+            elif elem_type == "size" and len(elem) >= 3:
+                entry["size"] = {"x": float(elem[1]), "y": float(elem[2])}
+            elif elem_type == "stroke":
+                for stroke_elem in elem[1:]:
+                    if isinstance(stroke_elem, list) and len(stroke_elem) >= 2:
+                        if str(stroke_elem[0]) == "width":
+                            entry["stroke_width"] = float(stroke_elem[1])
+                        elif str(stroke_elem[0]) == "type":
+                            entry["stroke_type"] = str(stroke_elem[1])
+            elif elem_type == "uuid":
+                entry["uuid"] = str(elem[1]) if len(elem) > 1 else None
+
+        return entry
+
+    def _parse_bus_alias(self, item: List[Any]) -> Optional[Dict[str, Any]]:
+        """Parse a legacy (bus_alias "NAME" (members "A" "B")) definition."""
+        if len(item) < 2:
+            logger.warning("bus_alias without a name")
+            return None
+
+        members: List[str] = []
+        for elem in item[2:]:
+            if isinstance(elem, list) and elem and str(elem[0]) == "members":
+                members = [str(m) for m in elem[1:]]
+
+        return {"name": str(item[1]), "members": members}
+
     def _parse_junction(self, item: List[Any]) -> Optional[Dict[str, Any]]:
         """Parse a junction definition."""
         junction_data = {
@@ -173,6 +220,52 @@ class WireParser(BaseElementParser):
             sexp.append([sexpdata.Symbol("uuid"), wire_data["uuid"]])
 
         return sexp
+
+    def _bus_entry_to_sexp(self, entry_data: Dict[str, Any]) -> List[Any]:
+        """Convert a bus entry to S-expression (no rotation field in KiCad's format)."""
+
+        def num(value: Any) -> Any:
+            return int(value) if isinstance(value, float) and value.is_integer() else value
+
+        pos = entry_data["position"]
+        size = entry_data.get("size") or {"x": 2.54, "y": 2.54}
+        if not isinstance(pos, dict):
+            pos = (
+                {"x": pos[0], "y": pos[1]}
+                if isinstance(pos, (list, tuple))
+                else {"x": pos.x, "y": pos.y}
+            )
+        if not isinstance(size, dict):
+            size = (
+                {"x": size[0], "y": size[1]}
+                if isinstance(size, (list, tuple))
+                else {"x": size.x, "y": size.y}
+            )
+
+        stroke_width = entry_data.get("stroke_width", config.defaults.stroke_width)
+        stroke_type = entry_data.get("stroke_type", config.defaults.stroke_type)
+
+        sexp = [
+            sexpdata.Symbol("bus_entry"),
+            [sexpdata.Symbol("at"), num(pos["x"]), num(pos["y"])],
+            [sexpdata.Symbol("size"), num(size["x"]), num(size["y"])],
+            [
+                sexpdata.Symbol("stroke"),
+                [sexpdata.Symbol("width"), num(stroke_width)],
+                [sexpdata.Symbol("type"), sexpdata.Symbol(stroke_type)],
+            ],
+        ]
+        if entry_data.get("uuid"):
+            sexp.append([sexpdata.Symbol("uuid"), entry_data["uuid"]])
+        return sexp
+
+    def _bus_alias_to_sexp(self, alias_data: Dict[str, Any]) -> List[Any]:
+        """Convert a bus alias to legacy S-expression."""
+        return [
+            sexpdata.Symbol("bus_alias"),
+            alias_data["name"],
+            [sexpdata.Symbol("members")] + [str(m) for m in alias_data.get("members", [])],
+        ]
 
     def _junction_to_sexp(self, junction_data: Dict[str, Any]) -> List[Any]:
         """Convert junction to S-expression."""
