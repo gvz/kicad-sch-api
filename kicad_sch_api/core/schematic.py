@@ -10,7 +10,7 @@ import logging
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import sexpdata
 
@@ -563,6 +563,7 @@ class Schematic:
         # Sync collection state back to data structure (critical for save)
         self._sync_components_to_data()
         self._sync_wires_to_data()
+        self._sync_bus_entries_to_data()
         self._sync_junctions_to_data()
         self._sync_texts_to_data()
         self._sync_labels_to_data()
@@ -700,6 +701,50 @@ class Schematic:
         self._format_sync_manager.mark_dirty("wire", "add", {"uuid": wire_uuid})
         self._modified = True
         return wire_uuid
+
+    def add_bus(self, points: Sequence[Union[Point, Tuple[float, float]]]) -> str:
+        """
+        Add a bus (a wire of type BUS) through two or more points.
+
+        Args:
+            points: Bus vertices in mm
+
+        Returns:
+            UUID of the created bus
+
+        Raises:
+            ValueError: If fewer than two points are given
+        """
+        if len(points) < 2:
+            raise ValueError("A bus needs at least 2 points")
+
+        bus_uuid = self._wires.add(points=list(points), wire_type=WireType.BUS)
+        self._wire_manager._invalidate_connectivity()
+        self._format_sync_manager.mark_dirty("wire", "add", {"uuid": bus_uuid})
+        self._modified = True
+        return bus_uuid
+
+    def add_bus_entry(
+        self,
+        position: Union[Point, Tuple[float, float]],
+        size: Union[Point, Tuple[float, float]] = (2.54, 2.54),
+    ) -> str:
+        """
+        Add a bus entry (the 45 degree stub joining a wire to a bus).
+
+        KiCad encodes the entry direction by the sign of ``size``: the stub runs
+        from ``position`` to ``position + size``.
+
+        Args:
+            position: Entry start (on the bus) in mm
+            size: Offset from the start to the wire end in mm
+
+        Returns:
+            UUID of the created bus entry
+        """
+        entry_uuid = self._bus_entries.add(position=position, size=size)
+        self._modified = True
+        return entry_uuid
 
     def remove_wire(self, wire_uuid: str) -> bool:
         """
@@ -1594,6 +1639,8 @@ class Schematic:
             "embedded_fonts": "no",
             "components": [],
             "wires": [],
+            "bus_entries": [],
+            "bus_aliases": [],
             "junctions": [],
             "labels": [],
             "nets": [],
@@ -1703,6 +1750,19 @@ class Schematic:
             wire_data.append(wire_dict)
 
         self._data["wires"] = wire_data
+
+    def _sync_bus_entries_to_data(self):
+        """Sync bus entry collection state back to data structure."""
+        self._data["bus_entries"] = [
+            {
+                "uuid": entry.uuid,
+                "position": {"x": entry.position.x, "y": entry.position.y},
+                "size": {"x": entry.size.x, "y": entry.size.y},
+                "stroke_width": entry.stroke_width,
+                "stroke_type": entry.stroke_type,
+            }
+            for entry in self._bus_entries
+        ]
 
     def _sync_junctions_to_data(self):
         """Sync junction collection state back to data structure."""

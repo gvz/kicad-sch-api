@@ -216,6 +216,8 @@ class SExpressionParser:
             "title_block": {},
             "components": [],
             "wires": [],
+            "bus_entries": [],
+            "bus_aliases": [],
             "junctions": [],
             "labels": [],
             "hierarchical_labels": [],
@@ -266,6 +268,14 @@ class SExpressionParser:
                 wire = self._parse_wire(item)
                 if wire:
                     schematic_data["wires"].append(wire)
+            elif element_type == "bus_entry":
+                bus_entry = self._parse_bus_entry(item)
+                if bus_entry:
+                    schematic_data["bus_entries"].append(bus_entry)
+            elif element_type == "bus_alias":
+                bus_alias = self._parse_bus_alias(item)
+                if bus_alias:
+                    schematic_data["bus_aliases"].append(bus_alias)
             elif element_type == "junction":
                 junction = self._parse_junction(item)
                 if junction:
@@ -358,9 +368,17 @@ class SExpressionParser:
         lib_symbols = schematic_data.get("lib_symbols", {})
         sexp_data.append(self._lib_symbols_to_sexp(lib_symbols))
 
+        # Add bus aliases (legacy KiCad format; KiCad 10 keeps them in the project file)
+        for bus_alias in schematic_data.get("bus_aliases", []):
+            sexp_data.append(self._bus_alias_to_sexp(bus_alias))
+
         # Add components
         for component in schematic_data.get("components", []):
             sexp_data.append(self._symbol_to_sexp(component, schematic_data.get("uuid")))
+
+        # Add bus entries (KiCad writes them before the wires and buses)
+        for bus_entry in schematic_data.get("bus_entries", []):
+            sexp_data.append(self._bus_entry_to_sexp(bus_entry))
 
         # Add wires
         for wire in schematic_data.get("wires", []):
@@ -456,6 +474,14 @@ class SExpressionParser:
     def _parse_wire(self, item: List[Any]) -> Optional[Dict[str, Any]]:
         """Parse a wire definition."""
         return self._wire_parser._parse_wire(item)
+
+    def _parse_bus_entry(self, item: List[Any]) -> Optional[Dict[str, Any]]:
+        """Parse a bus_entry definition."""
+        return self._wire_parser._parse_bus_entry(item)
+
+    def _parse_bus_alias(self, item: List[Any]) -> Optional[Dict[str, Any]]:
+        """Parse a legacy bus_alias definition."""
+        return self._wire_parser._parse_bus_alias(item)
 
     def _parse_junction(self, item: List[Any]) -> Optional[Dict[str, Any]]:
         """Parse a junction definition."""
@@ -609,6 +635,14 @@ class SExpressionParser:
     def _wire_to_sexp(self, wire_data: Dict[str, Any]) -> List[Any]:
         """Convert wire to S-expression."""
         return self._wire_parser._wire_to_sexp(wire_data)
+
+    def _bus_entry_to_sexp(self, bus_entry_data: Dict[str, Any]) -> List[Any]:
+        """Convert bus entry to S-expression."""
+        return self._wire_parser._bus_entry_to_sexp(bus_entry_data)
+
+    def _bus_alias_to_sexp(self, bus_alias_data: Dict[str, Any]) -> List[Any]:
+        """Convert bus alias to S-expression."""
+        return self._wire_parser._bus_alias_to_sexp(bus_alias_data)
 
     def _junction_to_sexp(self, junction_data: Dict[str, Any]) -> List[Any]:
         """Convert junction to S-expression."""

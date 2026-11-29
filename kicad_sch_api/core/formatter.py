@@ -105,6 +105,9 @@ class ExactFormatter:
         # Wire elements
         self.rules["wire"] = FormatRule(inline=False)
         self.rules["bus"] = FormatRule(inline=False)
+        self.rules["bus_entry"] = FormatRule(inline=False)
+        self.rules["bus_alias"] = FormatRule(inline=False, quote_indices={1})
+        self.rules["members"] = FormatRule(inline=True)
         self.rules["pts"] = FormatRule(inline=False, custom_handler=self._format_pts)
         self.rules["xy"] = FormatRule(inline=True)
         self.rules["stroke"] = FormatRule(inline=False)
@@ -282,6 +285,7 @@ class ExactFormatter:
             "symbol",
             "wire",
             "bus",
+            "bus_entry",
             "junction",
             "label",
             "hierarchical_label",
@@ -469,7 +473,7 @@ class ExactFormatter:
             isinstance(item, list)
             and len(item) > 0
             and str(item[0])
-            in ["symbol", "wire", "bus", "junction", "text", "sheet", "polyline", "rectangle", "graphics"]
+            in ["symbol", "wire", "bus", "bus_entry", "junction", "text", "sheet", "polyline", "rectangle", "graphics"]
             for item in lst[1:]
         )
 
