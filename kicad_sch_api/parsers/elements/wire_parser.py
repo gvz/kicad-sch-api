@@ -26,13 +26,13 @@ class WireParser(BaseElementParser):
         super().__init__("wire")
 
     def _parse_wire(self, item: List[Any]) -> Optional[Dict[str, Any]]:
-        """Parse a wire definition."""
+        """Parse a wire or bus definition (same body, differing only in tag)."""
         wire_data = {
             "points": [],
             "stroke_width": 0.0,
             "stroke_type": config.defaults.stroke_type,
             "uuid": None,
-            "wire_type": "wire",  # Default to wire (vs bus)
+            "wire_type": "bus" if str(item[0]) == "bus" else "wire",
         }
 
         for elem in item[1:]:
@@ -130,7 +130,8 @@ class WireParser(BaseElementParser):
 
     def _wire_to_sexp(self, wire_data: Dict[str, Any]) -> List[Any]:
         """Convert wire to S-expression."""
-        sexp = [sexpdata.Symbol("wire")]
+        tag = "bus" if wire_data.get("wire_type") == "bus" else "wire"
+        sexp = [sexpdata.Symbol(tag)]
 
         # Add points (pts section)
         points = wire_data.get("points", [])

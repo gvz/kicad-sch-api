@@ -67,9 +67,6 @@ class TestBusEntry:
 class TestBusWire:
     """Test suite for bus wire creation (using WireType.BUS)."""
 
-    @pytest.mark.xfail(
-        reason="Parser does not yet preserve wire_type='bus' during round-trip. See Issue #117 for parser implementation."
-    )
     def test_create_bus_wire(self):
         """Test creating a bus wire using WireType.BUS."""
         parser = SExpressionParser()
@@ -117,9 +114,6 @@ class TestBusWire:
         finally:
             temp_file.unlink()
 
-    @pytest.mark.xfail(
-        reason="Parser does not yet preserve wire_type='bus' during round-trip. See Issue #117 for parser implementation."
-    )
     def test_bus_wire_with_label(self):
         """Test creating a bus wire with a bus label."""
         parser = SExpressionParser()
