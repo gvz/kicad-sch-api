@@ -107,7 +107,7 @@ class ExactFormatter:
         self.rules["bus"] = FormatRule(inline=False)
         self.rules["bus_entry"] = FormatRule(inline=False)
         self.rules["bus_alias"] = FormatRule(inline=False, quote_indices={1})
-        self.rules["members"] = FormatRule(inline=True)
+        self.rules["members"] = FormatRule(inline=True, custom_handler=self._format_members)
         self.rules["pts"] = FormatRule(inline=False, custom_handler=self._format_pts)
         self.rules["xy"] = FormatRule(inline=True)
         self.rules["stroke"] = FormatRule(inline=False)
@@ -512,6 +512,11 @@ class ExactFormatter:
 
         # For normal schematics, use standard multiline formatting
         return self._format_multiline(lst, indent_level, FormatRule())
+
+    def _format_members(self, lst: List[Any], indent_level: int) -> str:
+        """Format bus_alias members: every member name is always a quoted string."""
+        quoted = [f'"{self._escape_string(str(member))}"' for member in lst[1:]]
+        return f"({' '.join([str(lst[0])] + quoted)})"
 
     def _format_pts(self, lst: List[Any], indent_level: int) -> str:
         """Format pts elements with inline xy coordinates on indented line."""

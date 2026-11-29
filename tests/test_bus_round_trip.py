@@ -118,6 +118,21 @@ def test_legacy_bus_alias_round_trip(tmp_path: Path) -> None:
     sch.save(str(out))
     assert _tracked_elements(src) == _tracked_elements(out)
     assert len(_tracked_elements(out)) == 2
+    # Members must be quoted strings in the raw text (the normaliser hides the difference)
+    text = out.read_text()
+    assert '(members "D0" "D1")' in text
+    assert '(members "RD" "WR" "CS")' in text
+
+
+def test_bus_alias_member_with_special_characters(tmp_path: Path) -> None:
+    """Member names containing spaces, parentheses or quotes stay valid s-expressions."""
+    sch = ksa.create_schematic("alias_special")
+    sch._data["bus_aliases"].append({"name": "ODD", "members": ["A 0", "B(1)", 'C"2']})
+    out = tmp_path / "special.kicad_sch"
+    sch.save(str(out))
+    assert '(members "A 0" "B(1)" "C\\"2")' in out.read_text()
+    data = SExpressionParser().parse_file(out)
+    assert data["bus_aliases"] == [{"name": "ODD", "members": ["A 0", "B(1)", 'C"2']}]
 
 
 def test_add_bus_and_entry_api(tmp_path: Path) -> None:
